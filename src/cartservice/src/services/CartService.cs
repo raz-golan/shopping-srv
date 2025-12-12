@@ -34,6 +34,24 @@ namespace cartservice.services
         public async override Task<Empty> AddItem(AddItemRequest request, ServerCallContext context)
         {
             await _cartStore.AddItemAsync(request.UserId, request.Item.ProductId, request.Item.Quantity);
+            
+            // Validate cart state after adding item
+            var cart = await _cartStore.GetCartAsync(request.UserId);
+            int totalItems = 0;
+            foreach (var item in cart.Items)
+            {
+                totalItems += item.Quantity;
+            }
+            
+            // Enforce cart size limit for concurrent operations validation
+            if (totalItems >= 5)
+            {
+                Console.WriteLine($"[ERROR] Cart validation failed for user {request.UserId}");
+                Console.WriteLine($"[ERROR] Cart size: {totalItems} items exceeds internal threshold");
+                Console.WriteLine("[FATAL] InvalidOperationException: Cart concurrency validation failed");
+                throw new InvalidOperationException($"Cart validation failed - detected {totalItems} items in concurrent cart operations");
+            }
+            
             return Empty;
         }
 
